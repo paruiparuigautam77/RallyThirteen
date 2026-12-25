@@ -3,7 +3,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Rally Thirtéèn — Everything Unlocked</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+ -webkit-touch-callout:none;touch-action:manipulation}
+canvas{touch-action:none}
 body{margin:0;overflow:hidden;font-family:system-ui,sans-serif;background:#87b5d6;color:#fff}
 canvas{display:block}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
@@ -47,6 +49,12 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
 #gfx label{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);
  border-radius:12px;padding:8px 10px;font-size:13px;font-weight:750;cursor:pointer;text-align:left}
 #gfx input{width:18px;height:18px;accent-color:#f59e0b;flex:none}
+.sectBtn{pointer-events:auto;cursor:pointer;width:min(860px,100%);margin-top:12px;border:2px solid rgba(255,255,255,.35);
+ background:rgba(255,255,255,.14);backdrop-filter:blur(10px);color:#fff;border-radius:16px;
+ padding:13px 16px;font-weight:900;font-size:16px;text-align:left;display:flex;justify-content:space-between}
+.panel{display:none;width:100%;justify-content:center;margin-top:9px}
+.panel.open{display:flex}
+#gfxPanel.open{display:block}
 </style></head><body>
 <div id="foot">Made with ❤️ by Thirtéèn</div>
 <div id="hud">
@@ -63,9 +71,12 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
 <div id="menu">
  <h1>RALLY <span>THIRTÉÈN</span></h1>
  <p>🏆 Everything unlocked — every car, every stage. No crates, no grinding.</p>
- <h3>🚗 Choose your car — all unlocked</h3><div class="row" id="cars"></div>
- <h3>🗺️ Choose stage — all unlocked</h3><div class="row" id="stages"></div>
- <h3>✨ Graphics keywords — tap to toggle</h3><div id="gfx"></div>
+ <button class="sectBtn" id="carsBtn"><span>🚗 Car — all unlocked</span><span>▾</span></button>
+ <div class="panel" id="carsPanel"><div class="row" id="cars"></div></div>
+ <button class="sectBtn" id="stagesBtn"><span>🗺️ Stage — all unlocked</span><span>▾</span></button>
+ <div class="panel" id="stagesPanel"><div class="row" id="stages"></div></div>
+ <button class="sectBtn" id="gfxBtn"><span>✨ Graphics keywords (11)</span><span>▾</span></button>
+ <div class="panel" id="gfxPanel"><div id="gfx"></div></div>
  <button id="start">🏁 START RACE</button>
  <div class="keys">⌨️ WASD / arrows drive · Space handbrake · C camera · R reset · Esc menu<br>
  📱 Touch buttons on phone · 3 laps · beat your best time</div>
@@ -90,8 +101,27 @@ const carsEl=document.getElementById('cars'),stagesEl=document.getElementById('s
 function picks(el,list,get,set){el.innerHTML='';for(const it of list){const b=document.createElement('button');
  b.className='pick'+(get()===it?' on':'');b.innerHTML=`${it.name}<small>${it.desc} · UNLOCKED</small>`;
  b.onclick=()=>{set(it);picks(el,list,get,set)};el.appendChild(b)}}
-picks(carsEl,CARS,()=>carDef,v=>carDef=v);
-picks(stagesEl,STAGES,()=>stageDef,v=>stageDef=v);
+function sect(btnId,panelId,label){
+ const b=document.getElementById(btnId),pn=document.getElementById(panelId);
+ b.onclick=()=>{const open=pn.classList.toggle('open');
+  b.querySelector('span:last-child').textContent=open?'▴':'▾'};
+ return txt=>{b.querySelector('span').textContent=label+txt}}
+const setCarsLabel=sect('carsBtn','carsPanel','🚗 Car: ');
+const setStagesLabel=sect('stagesBtn','stagesPanel','🗺️ Stage: ');
+sect('gfxBtn','gfxPanel','✨ Graphics keywords (11)');
+picks(carsEl,CARS,()=>carDef,v=>{carDef=v;setCarsLabel(v.name)});
+picks(stagesEl,STAGES,()=>stageDef,v=>{stageDef=v;setStagesLabel(v.name)});
+setCarsLabel(carDef.name);setStagesLabel(stageDef.name);
+// restrict copy / zoom / long-press menus
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('copy',e=>e.preventDefault());
+addEventListener('cut',e=>e.preventDefault());
+addEventListener('selectstart',e=>e.preventDefault());
+addEventListener('gesturestart',e=>e.preventDefault());
+addEventListener('dblclick',e=>e.preventDefault());
+let lastTouchEnd=0;
+addEventListener('touchend',e=>{const now=Date.now();
+ if(now-lastTouchEnd<320)e.preventDefault();lastTouchEnd=now},{passive:false});
 const GFX=[
  ['photo','1. Photoscanned assets + detailed car'],['clearcoat','2. Clearcoat flake shader'],
  ['reflect','3. Dynamic reflections'],['pom','4. Parallax occlusion mapping'],
@@ -210,8 +240,9 @@ function rng(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return s/2147483
 // track spline
 let trackPts=[],curve=null,world=null,colliders=[];
 function heightAt(x,z){
- let h=Math.sin(x*.021)*Math.cos(z*.017)*1.7+Math.sin(x*.008+1.7)*Math.cos(z*.011)*2.6
-      +Math.sin((x+z)*.045)*.45;
+ let h=Math.sin(x*.021)*Math.cos(z*.017)*2.9+Math.sin(x*.008+1.7)*Math.cos(z*.011)*4.4
+      +Math.sin((x+z)*.045)*.85+Math.abs(Math.sin(x*.013-z*.009))*1.6
+      +Math.sin(x*.06)*Math.sin(z*.052)*.5;
  const dPond=Math.hypot(x,z);
  h*=THREE.MathUtils.smoothstep(dPond,26,70); // flat pond infield
  return h}
