@@ -120,8 +120,6 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import FastNoiseLite from './FastNoiseLite.js';
-const RALLY_BUILD='jolt-fastnoise-v1';
 const CARS=[
  {id:'hatch',name:'🐣 Pocket Hatch',desc:'Balanced · grippy',color:0x2563eb,top:42,acc:24,grip:2.6,scale:1},
  {id:'buggy',name:'🏜️ Dune Buggy',desc:'Light · drifty',color:0xf59e0b,top:46,acc:28,grip:2.0,scale:.92},
@@ -276,25 +274,11 @@ function renderFrame(){
 function rng(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return s/2147483647}}
 
 // track spline
-let trackPts=[],curve=null,world=null,colliders=[],trackLine=[];
-const terrainNoise=new FastNoiseLite(1337);
-terrainNoise.SetNoiseType(FastNoiseLite.NoiseType.OpenSimplex2);
-terrainNoise.SetFractalType(FastNoiseLite.FractalType.FBm);
-terrainNoise.SetFractalOctaves(4);terrainNoise.SetFractalLacunarity(2.1);
-terrainNoise.SetFractalGain(.52);terrainNoise.SetFrequency(.011);
-const ridgeNoise=new FastNoiseLite(4242);
-ridgeNoise.SetNoiseType(FastNoiseLite.NoiseType.OpenSimplex2);
-ridgeNoise.SetFractalType(FastNoiseLite.FractalType.Ridged);
-ridgeNoise.SetFractalOctaves(3);ridgeNoise.SetFrequency(.006);
+let trackPts=[],curve=null,world=null,colliders=[];
 function heightAt(x,z){
- let h=terrainNoise.GetNoise(x,z)*7.5+ridgeNoise.GetNoise(x+300,z-300)*3.2
-      +Math.sin(x*.045)*Math.sin(z*.04)*.45;
- // flatten near the track spline so the dirt ribbon stays drivable
- if(trackLine.length){let md=1e9;
-  for(let i=0;i<trackLine.length;i+=3){const q=trackLine[i];
-   const d=(q.x-x)*(q.x-x)+(q.z-z)*(q.z-z);if(d<md)md=d}
-  const f=THREE.MathUtils.smoothstep(Math.sqrt(md),15,58);
-  h*=f*f*(3-2*f)}
+ let h=Math.sin(x*.021)*Math.cos(z*.017)*2.9+Math.sin(x*.008+1.7)*Math.cos(z*.011)*4.4
+      +Math.sin((x+z)*.045)*.85+Math.abs(Math.sin(x*.013-z*.009))*1.6
+      +Math.sin(x*.06)*Math.sin(z*.052)*.5;
  const dPond=Math.hypot(x,z);
  h*=THREE.MathUtils.smoothstep(dPond,26,70); // flat pond infield
  h-=2.4*(1-THREE.MathUtils.smoothstep(dPond,4,27)); // pond depth
@@ -307,17 +291,6 @@ function buildWorld(){
  for(let i=0;i<N;i++){const a=i/N*Math.PI*2;const rad=95+R()*55;
   trackPts.push(new THREE.Vector3(Math.cos(a)*rad,0,Math.sin(a)*rad*(0.72+R()*.3)))}
  curve=new THREE.CatmullRomCurve3(trackPts,true,'catmullrom',.6);
- terrainNoise.SetSeed(stageDef.seed*111+7);ridgeNoise.SetSeed(stageDef.seed*57+3);
- trackLine=[];for(let i=0;i<120;i++)trackLine.push(curve.getPointAt(i/120));
- {const skyGeo=new THREE.SphereGeometry(520,24,14);
-  const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-   uniforms:{top:{value:new THREE.Color(stageDef.sky)},
-    horizon:{value:new THREE.Color(stageDef.fog)}},
-   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec3 vP;uniform vec3 top,horizon;
-    void main(){float h=clamp(normalize(vP).y*1.6+.12,0.,1.);
-     gl_FragColor=vec4(mix(horizon,top,pow(h,.75)),1.);}`});
-  world.add(new THREE.Mesh(skyGeo,skyMat))}
  scene.background=new THREE.Color(stageDef.sky);
  scene.fog=new THREE.Fog(stageDef.fog,120,420);
  hemi.intensity=stageDef.night?.5:1.15;sun.intensity=1.6*stageDef.sun;
@@ -328,21 +301,8 @@ function buildWorld(){
  {const pa=gg.attributes.position;
   for(let i=0;i<pa.count;i++)pa.setY(i,heightAt(pa.getX(i),pa.getZ(i))-.06);
   gg.computeVertexNormals()}
- {const pa=gg.attributes.position,na=gg.attributes.normal,cols=[];
-  const pal=stageDef.id==='desert'?[0xc79a58,0xe0b36a,0x9a6b43,0x8a6a4a]
-   :stageDef.id==='snow'?[0xdfeaf2,0xeef4f8,0xb9c9d4,0x7e93a5]
-   :stageDef.id==='night'?[0x1d3527,0x274435,0x3a4a35,0x2c3038]
-   :[0x4a7d3c,0x5d9c4e,0x8a7a4a,0x6d727b];
-  const cLow=new THREE.Color(pal[0]),cMid=new THREE.Color(pal[1]),
-        cHigh=new THREE.Color(pal[2]),cRock=new THREE.Color(pal[3]),tmp=new THREE.Color();
-  for(let i=0;i<pa.count;i++){const h=pa.getY(i),slope=1-na.getY(i);
-   tmp.copy(cLow).lerp(cMid,THREE.MathUtils.clamp((h+3)/7,0,1));
-   if(h>4.5)tmp.lerp(cHigh,THREE.MathUtils.clamp((h-4.5)/6,0,1));
-   if(slope>.16)tmp.lerp(cRock,THREE.MathUtils.clamp((slope-.16)*3.2,0,1));
-   cols.push(tmp.r,tmp.g,tmp.b)}
-  gg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3))}
  const ground=new THREE.Mesh(gg,
-  new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,map:gTex,bumpMap:gfxOn.photo?heightTex:null,bumpScale:.6}));
+  new THREE.MeshStandardMaterial({color:gTex?0xffffff:stageDef.ground,roughness:1,map:gTex,bumpMap:gfxOn.photo?heightTex:null,bumpScale:.6}));
  ground.receiveShadow=true;world.add(ground);
  {const ring=new THREE.Mesh(new THREE.TorusGeometry(318,.35,8,140),
    new THREE.MeshStandardMaterial({color:0xff5533,emissive:0x661100}));
@@ -437,39 +397,6 @@ function buildWorld(){
   stone.position.set(sx,heightAt(sx,sz)+.25,sz);
   stone.rotation.set(R()*3,R()*3,R()*3);stone.castShadow=true;world.add(stone);
   colliders.push({x:sx,z:sz,r:.55,soft:true,mesh:stone,stone:true})}
- // instanced grass tufts + extra instanced trees (FastNoise terrain dressing)
- {const dummy=new THREE.Object3D();
-  const tuft=new THREE.InstancedMesh(new THREE.ConeGeometry(.34,1.05,5),
-   new THREE.MeshStandardMaterial({color:stageDef.tree,roughness:1}),520);
-  let placed=0,guard=0;
-  while(placed<520&&guard++<6000){const a=R()*Math.PI*2,rad=24+R()*285;
-   const x=Math.cos(a)*rad,z=Math.sin(a)*rad;
-   let md=1e9;for(let j=0;j<trackLine.length;j+=4){const q=trackLine[j];
-    md=Math.min(md,(q.x-x)**2+(q.z-z)**2)}
-   if(md<95||Math.hypot(x,z)<30)continue;
-   dummy.position.set(x,heightAt(x,z)+.42,z);
-   dummy.rotation.set((R()-.5)*.35,R()*3,(R()-.5)*.35);
-   const sc=.7+R()*1.15;dummy.scale.set(sc,sc,sc);dummy.updateMatrix();
-   tuft.setMatrixAt(placed++,dummy.matrix)}
-  tuft.count=placed;tuft.instanceMatrix.needsUpdate=true;world.add(tuft);
-  const trunkI=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.32,2.8,6),trunkM,150);
-  const crownI=new THREE.InstancedMesh(new THREE.ConeGeometry(1.85,4.6,8),leafM,150);
-  placed=0;guard=0;
-  while(placed<150&&guard++<5000){const a=R()*Math.PI*2,rad=42+R()*262;
-   const x=Math.cos(a)*rad,z=Math.sin(a)*rad;
-   let md=1e9;for(let j=0;j<trackLine.length;j+=3){const q=trackLine[j];
-    md=Math.min(md,(q.x-x)**2+(q.z-z)**2)}
-   if(md<170||Math.hypot(x,z)<34)continue;
-   const gy2=heightAt(x,z),sc=.9+R()*1.1;
-   dummy.rotation.set(0,R()*3,0);dummy.scale.setScalar(sc);
-   dummy.position.set(x,gy2+1.4*sc,z);dummy.updateMatrix();
-   trunkI.setMatrixAt(placed,dummy.matrix);
-   dummy.position.y=gy2+(2.8+2.1)*sc;dummy.updateMatrix();
-   crownI.setMatrixAt(placed,dummy.matrix);
-   colliders.push({x,z,r:.9*sc});placed++}
-  trunkI.count=crownI.count=placed;
-  trunkI.instanceMatrix.needsUpdate=crownI.instanceMatrix.needsUpdate=true;
-  crownI.castShadow=true;world.add(trunkI);world.add(crownI)}
  // ripple pond in the infield
  pondMat=new THREE.ShaderMaterial({transparent:true,
   uniforms:{time:{value:0},on:{value:1},deep:{value:new THREE.Color(stageDef.night?0x0a2a4a:0x1d6fb8)},
@@ -607,73 +534,6 @@ function breakCone(c){
   shardCol[i*3]=col[0];shardCol[i*3+1]=col[1];shardCol[i*3+2]=col[2]}
  shardGeo.attributes.color.needsUpdate=true}
 
-// --- Jolt Physics (hybrid: rigid-body car + static colliders, arcade steering forces) ---
-let Jolt=null,jolt=null,joltBI=null,carBody=null,joltReady=false,joltStatics=[];
-let carY=0,carVy=0,airborne=false;
-function joltQuat(yaw){return new Jolt.Quat(0,Math.sin(yaw/2),0,Math.cos(yaw/2))}
-function syncJoltCar(){
- if(!joltReady||!carBody||!car)return;
- const p=car.group.position;
- joltBI.SetPosition(carBody.GetID(),new Jolt.RVec3(p.x,carY+.7,p.z),Jolt.EActivation_Activate);
- joltBI.SetRotation(carBody.GetID(),joltQuat(heading),Jolt.EActivation_Activate);
- joltBI.SetLinearVelocity(carBody.GetID(),new Jolt.Vec3(vel.x,0,vel.z));
- joltBI.SetAngularVelocity(carBody.GetID(),new Jolt.Vec3(0,0,0))}
-function buildJoltWorld(){
- if(!joltReady)return;
- for(const b of joltStatics){joltBI.RemoveBody(b.GetID());joltBI.DestroyBody(b.GetID())}
- joltStatics=[];
- const addStatic=(shape,x,y,z,yaw=0)=>{
-  const st=new Jolt.BodyCreationSettings(shape,new Jolt.RVec3(x,y,z),joltQuat(yaw),
-   Jolt.EMotionType_Static,0);
-  st.mFriction=.25;st.mRestitution=.3;
-  const body=joltBI.CreateBody(st);
-  joltBI.AddBody(body.GetID(),Jolt.EActivation_DontActivate);
-  joltStatics.push(body);return body};
- for(const c of colliders){if(c.soft)continue;
-  addStatic(new Jolt.CylinderShape(3.2,Math.max(c.r,.3)),c.x,heightAt(c.x,c.z)+3.2,c.z)}
- for(let i=0;i<56;i++){const a=i/56*Math.PI*2;
-  addStatic(new Jolt.BoxShape(new Jolt.Vec3(18,4,1.2),.05),
-   Math.cos(a)*320,2,Math.sin(a)*320,-a)}
- buildJoltCar()}
-function buildJoltCar(){
- if(!joltReady||!car)return;
- if(carBody){joltBI.RemoveBody(carBody.GetID());joltBI.DestroyBody(carBody.GetID());carBody=null}
- const sc=carDef.scale;
- const shape=new Jolt.BoxShape(new Jolt.Vec3(.98*sc,.55,1.9*sc),.12);
- const p=car.group.position;
- const st=new Jolt.BodyCreationSettings(shape,new Jolt.RVec3(p.x,carY+.7,p.z),
-  joltQuat(heading),Jolt.EMotionType_Dynamic,1);
- st.mGravityFactor=0;st.mFriction=.08;st.mRestitution=.28;
- st.mLinearDamping=0;st.mAngularDamping=8;st.mAllowSleeping=false;
- carBody=joltBI.CreateBody(st);
- joltBI.AddBody(carBody.GetID(),Jolt.EActivation_Activate)}
-async function initJoltPhysics(){
- try{
-  let mod;
-  try{const[t1,t2]=await Promise.all([
-    fetch('./jolt-part1.js').then(r=>r.text()),
-    fetch('./jolt-part2.js').then(r=>r.text())]);
-   mod=await import(URL.createObjectURL(new Blob([t1+t2],{type:'text/javascript'})))}
-  catch(_){mod=await import('https://www.unpkg.com/jolt-physics@1.1.2/dist/jolt-physics.wasm-compat.js')}
-  Jolt=await mod.default();
-  const settings=new Jolt.JoltSettings();
-  const objectFilter=new Jolt.ObjectLayerPairFilterTable(2);
-  objectFilter.EnableCollision(0,1);objectFilter.EnableCollision(1,1);
-  const bpInterface=new Jolt.BroadPhaseLayerInterfaceTable(2,2);
-  bpInterface.MapObjectToBroadPhaseLayer(0,new Jolt.BroadPhaseLayer(0));
-  bpInterface.MapObjectToBroadPhaseLayer(1,new Jolt.BroadPhaseLayer(1));
-  settings.mObjectLayerPairFilter=objectFilter;
-  settings.mBroadPhaseLayerInterface=bpInterface;
-  settings.mObjectVsBroadPhaseLayerFilter=
-   new Jolt.ObjectVsBroadPhaseLayerFilterTable(bpInterface,2,objectFilter,2);
-  jolt=new Jolt.JoltInterface(settings);Jolt.destroy(settings);
-  const physics=jolt.GetPhysicsSystem();
-  physics.SetGravity(new Jolt.Vec3(0,0,0));
-  joltBI=physics.GetBodyInterface();
-  joltReady=true;
-  buildJoltWorld();syncJoltCar();
-  console.log('Jolt Physics ready');
- }catch(e){console.warn('Jolt unavailable, arcade fallback',e);joltReady=false}}
 let car=null,racing=false,countdown=0,raceTime=0,lap=1,lastT=0,progress=0,camMode=0;
 let vel=new THREE.Vector3(),heading=0,steerVis=0;
 const keys={};const touch={l:0,r:0,g:0,b:0};
@@ -760,7 +620,6 @@ function placeAtStart(){
  const p=curve.getPointAt(0),tan=curve.getTangentAt(0);
  heading=Math.atan2(tan.x,tan.z);vel.set(0,0,0);
  car.group.position.set(p.x,heightAt(p.x,p.z),p.z);car.group.rotation.set(0,heading,0);
- carY=heightAt(p.x,p.z);carVy=0;airborne=false;syncJoltCar();
  lastT=0;progress=0;lap=1;raceTime=0;
 }
 function resetToTrack(){
@@ -769,7 +628,6 @@ function resetToTrack(){
  const p=curve.getPointAt(best),tan=curve.getTangentAt(best);
  heading=Math.atan2(tan.x,tan.z);vel.multiplyScalar(.25);
  car.group.position.set(p.x,heightAt(p.x,p.z),p.z);
- carY=heightAt(p.x,p.z);carVy=0;syncJoltCar();
 }
 const exitBtn=document.getElementById('exitBtn');
 function exitToMenu(){racing=false;countdown=0;msg.textContent='';
@@ -779,9 +637,9 @@ document.getElementById('fsBtn').onclick=()=>{
  if(document.fullscreenElement)document.exitFullscreen();
  else document.documentElement.requestFullscreen?.().catch(()=>{})};
 document.getElementById('start').onclick=()=>{
- buildWorld();buildJoltWorld();
+ buildWorld();
  if(car)scene.remove(car.group);
- car=buildCar(carDef);scene.add(car.group);makeGhost();applyGfx();buildJoltCar();
+ car=buildCar(carDef);scene.add(car.group);makeGhost();applyGfx();
  car.beam.intensity=stageDef.night?260:0;
  placeAtStart();
  document.getElementById('menu').style.display='none';
@@ -791,12 +649,6 @@ document.getElementById('start').onclick=()=>{
  document.querySelector('#time small').textContent='BEST '+(best?fmt(+best):'—');
 };
 buildWorld();car=buildCar(carDef);scene.add(car.group);makeGhost();applyGfx();placeAtStart();
-initJoltPhysics();
-window.__rally={get joltReady(){return joltReady},get pos(){return car.group.position},
- get vel(){return vel},get heading(){return heading},build:RALLY_BUILD};
-if(new URLSearchParams(location.search).has('autostart')){
- autoSpeed=true;renderAuto();
- setTimeout(()=>document.getElementById('start').click(),350)}
 
 const msg=document.getElementById('msg'),timeEl=document.getElementById('time'),
  lapEl=document.getElementById('lap'),speedEl=document.getElementById('speed');
@@ -825,7 +677,6 @@ respawnBtn.addEventListener('click',()=>{
  const p=curve.getPointAt(near.t),tan=curve.getTangentAt(near.t);
  car.group.position.set(p.x,heightAt(p.x,p.z),p.z);
  heading=Math.atan2(tan.x,tan.z);vel.set(0,0,0);
- carY=heightAt(p.x,p.z);carVy=0;syncJoltCar();
  lastT=near.t;respawnBtn.style.display='none'});
 function nearestT(p){let best=0,bd=1e18;
  for(let i=0;i<160;i++){const q=curve.getPointAt(i/160);const d=q.distanceToSquared(p);
@@ -833,10 +684,6 @@ function nearestT(p){let best=0,bd=1e18;
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.05);
- {window.__ft=(window.__ft||16)*.95+dt*1000*.05;
-  if(frameNo%180===0&&window.__ft>26&&renderer.getPixelRatio()>1){
-   renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.5));
-   renderer.setSize(innerWidth,innerHeight)}}
  if(!racing){menuAngle+=dt*.14;
   const p=car.group.position;
   camera.position.set(p.x+Math.sin(menuAngle)*11,4.2,p.z+Math.cos(menuAngle)*11);
@@ -870,15 +717,7 @@ function animate(){
   vel.addScaledVector(side,-lat*Math.min(1,carDef.grip*slip*(hand?.32:1)*dt*3.2));
   vel.multiplyScalar(Math.exp(-(gas?.12:.55)*dt));
   const sp=vel.length();if(sp>carDef.top)vel.multiplyScalar(carDef.top/sp);
-  if(joltReady&&carBody){
-   syncJoltCar();
-   let remain=dt,steps=0;
-   while(remain>0&&steps<4){const h=Math.min(remain,1/60);
-    jolt.Step(h,1);remain-=h;steps++}
-   const bp=carBody.GetPosition(),bv=carBody.GetLinearVelocity();
-   car.group.position.x=bp.GetX();car.group.position.z=bp.GetZ();
-   vel.set(bv.GetX(),0,bv.GetZ());
-  }else car.group.position.addScaledVector(vel,dt);
+  car.group.position.addScaledVector(vel,dt);
   {const bd=Math.hypot(car.group.position.x,car.group.position.z),B=318;
    if(bd>B){car.group.position.x*=B/bd;car.group.position.z*=B/bd;
     const nx=car.group.position.x/B,nz=car.group.position.z/B;
@@ -886,7 +725,6 @@ function animate(){
     if(vn>0){vel.x-=vn*nx*1.4;vel.z-=vn*nz*1.4;vel.multiplyScalar(.6)}}}
   // object collision: push out + lose speed
   for(const c of colliders){if(c.dead)continue;
-   if(joltReady&&!c.soft)continue;
    const dx=car.group.position.x-c.x,dz=car.group.position.z-c.z;
    const rr=c.r+1.05,d2=dx*dx+dz*dz;
    if(d2<rr*rr&&d2>1e-6){const d=Math.sqrt(d2),push=(rr-d);
@@ -896,15 +734,7 @@ function animate(){
     if(vn<0){vel.x-=vn*dx/d*(c.soft?.55:1.35);vel.z-=vn*dz/d*(c.soft?.55:1.35);
      vel.multiplyScalar(c.soft?.82:.55)}}}
   const gy=heightAt(car.group.position.x,car.group.position.z);
-  { // suspension spring + crest jumps
-   if(!airborne){
-    if(gy<carY-.55&&sp>17){airborne=true;carVy=Math.min(4.5,sp*.09)}
-    else carY+=(gy-carY)*Math.min(1,dt*14)}
-   if(airborne){carVy-=26*dt;carY+=carVy*dt;
-    if(carY<=gy){carY=gy;airborne=false;
-     carVy=Math.abs(carVy)>3?Math.abs(carVy)*.18:0;
-     if(carVy>0){airborne=true}else carVy=0}}}
-  car.group.position.y=carY+Math.abs(Math.sin(raceTime*22))*Math.min(sp/40,1)*.045;
+  car.group.position.y=gy+Math.abs(Math.sin(raceTime*22))*Math.min(sp/40,1)*.045;
   steerVis+=((left-right)*.5-steerVis)*Math.min(1,dt*9);
   car.group.rotation.set(0,heading,0);
   car.group.rotateZ(-steerVis*Math.min(sp/34,1)*.14);
@@ -957,8 +787,6 @@ function animate(){
  else if(camMode===1)want=p.clone().addScaledVector(back,-6.5).add(new THREE.Vector3(0,2.3,0));
  else want=p.clone().add(new THREE.Vector3(0,42,0.01));
  camera.position.lerp(want,1-Math.exp(-dt*(camMode===2?3:5.5)));
- if(camMode!==2)camera.position.y=Math.max(camera.position.y,
-  heightAt(camera.position.x,camera.position.z)+2.4);
  camera.lookAt(p.x+back.x*7,1.2,p.z+back.z*7);
  sun.position.set(p.x+60,90,p.z+30);sun.target.position.copy(p);
  sunMid.position.set(p.x+60,90,p.z+30);sunMid.target.position.copy(p);
@@ -970,4 +798,4 @@ function animate(){
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);postRT.setSize(innerWidth*renderer.getPixelRatio(),innerHeight*renderer.getPixelRatio())});
-</script></body></html>
+</script><a href="https://paruiparuigautam77.github.io/RallyThirteenV2/" style="position:absolute;left:10px;bottom:10px;z-index:30;color:#fff;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:999px;font:600 12px system-ui;text-decoration:none">▶ V2 (Jolt physics)</a></body></html>
