@@ -25,6 +25,7 @@ canvas{display:block}
 #setBtn{position:absolute;top:calc(180px + env(safe-area-inset-top));right:68px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
 #setPanel{position:fixed;top:50%;transform:translateY(-50%);right:10px;display:none;flex-direction:column;gap:10px;background:rgba(10,14,24,.88);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:14px;pointer-events:auto;font-size:14px;font-weight:750;z-index:12;max-height:92dvh;overflow-y:auto;max-width:92vw}
 #setPanel.open{display:flex}
+#setClose{align-self:flex-end;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:5px 11px;font-size:15px;cursor:pointer}
 #setPanel label{display:flex;justify-content:space-between;align-items:center;gap:14px}
 #setPanel input[type=range]{width:130px;accent-color:#f59e0b}
 #setPanel input[type=checkbox]{width:20px;height:20px;accent-color:#f59e0b}
@@ -80,7 +81,7 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
  <button id="exitBtn">⬅ Exit</button><button id="fsBtn" title="Fullscreen">⛶</button>
  <button id="setBtn" title="Settings">⚙️</button><button id="autoBtn" title="Auto acceleration">🚀</button>
  <div id="setPanel">
-  <label>🚀 Auto-speed <input type="checkbox" id="autoSpeed"></label><div id="gfxSlot"></div>
+  <button id="setClose" title="Close settings">✕</button><div id="gfxSlot"></div>
   <label>Button <select id="btnPick">
    <option value="tL">◀ Left</option><option value="tR">▶ Right</option>
    <option value="tG">▲ Forward</option><option value="tB">▼ Reverse</option>
@@ -559,8 +560,9 @@ function armSetIdle(){clearTimeout(setIdle);
  setIdle=setTimeout(()=>setPanel.classList.remove('open'),10000)}
 setPanel.addEventListener('pointerdown',armSetIdle);
 setPanel.addEventListener('input',armSetIdle);
+document.getElementById('setClose').onclick=()=>setPanel.classList.remove('open');
 document.getElementById('setBtn').onclick=()=>{setPanel.classList.toggle('open');armSetIdle()};
-const autoEl=document.getElementById('autoSpeed');autoEl.checked=autoSpeed;
+const autoEl={checked:autoSpeed};
 autoEl.onchange=()=>{autoSpeed=autoEl.checked;
  localStorage.setItem('rally-autospeed',autoSpeed?'1':'0')};
 const btnCfg=JSON.parse(localStorage.getItem('rally-btns3')||'{}');
