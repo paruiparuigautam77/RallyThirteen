@@ -52,16 +52,16 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
 .keys{margin-top:14px;font-size:13px;opacity:.9;text-align:center;line-height:1.7}
 #touch{position:fixed;inset:auto 0 0;z-index:6;display:none;justify-content:space-between;padding:0 14px calc(16px + env(safe-area-inset-bottom));pointer-events:none}
 .tgroup{display:flex;gap:10px}
-.tbtn{pointer-events:auto;width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,.4);
+.tbtn{pointer-events:auto;width:104px;height:104px;border-radius:50%;border:2px solid rgba(255,255,255,.4);
  background:rgba(10,14,24,.45);backdrop-filter:blur(8px);color:#fff;font-size:27px;font-weight:900}
 .tbtn:active{background:rgba(251,191,36,.55)}
 #foot{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:11;
  font-size:11.5px;font-weight:750;background:rgba(255,255,255,.82);color:#334155;padding:6px 11px;border-radius:999px;pointer-events:none}
 @media(pointer:coarse){#touch{display:block}}
-#tL{position:fixed;left:16px;bottom:calc(18px + env(safe-area-inset-bottom))}
+#tL{position:fixed;right:150px;bottom:calc(18px + env(safe-area-inset-bottom))}
 #tR{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom))}
 #tG{position:fixed;left:10px;top:calc(84px + env(safe-area-inset-top))}
-#tB{position:fixed;right:102px;bottom:calc(18px + env(safe-area-inset-bottom))}
+#tB{position:fixed;left:16px;bottom:calc(18px + env(safe-area-inset-bottom))}
 #gfx{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:7px;max-width:860px;width:100%}
 #gfx label{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);
  border-radius:12px;padding:8px 10px;font-size:13px;font-weight:750;cursor:pointer;text-align:left}
@@ -557,19 +557,19 @@ document.getElementById('setBtn').onclick=()=>setPanel.classList.toggle('open');
 const autoEl=document.getElementById('autoSpeed');autoEl.checked=autoSpeed;
 autoEl.onchange=()=>{autoSpeed=autoEl.checked;
  localStorage.setItem('rally-autospeed',autoSpeed?'1':'0')};
-const btnCfg=JSON.parse(localStorage.getItem('rally-btns2')||'{}');
+const btnCfg=JSON.parse(localStorage.getItem('rally-btns3')||'{}');
 function applyBtnSettings(){
  for(const id of['tL','tR','tG','tB','autoBtn','setBtn','fsBtn','exitBtn','respawnBtn','minimap','time','speed','lap']){
-  const c=btnCfg[id]||{size:72,x:0,y:0,op:1},el=document.getElementById(id);
+  const c=btnCfg[id]||{size:104,x:0,y:0,op:1},el=document.getElementById(id);
   if(['tL','tR','tG','tB','minimap'].includes(id)){
    el.style.width=c.size*(id==='minimap'?1.83:1)+'px';
    el.style.height=c.size*(id==='minimap'?1.83:1)+'px'}
   else el.style.fontSize=(c.size/4.5)+'px';
   el.style.opacity=c.op;
   el.style.transform=`translate(${c.x}px,${-c.y}px)`}
- localStorage.setItem('rally-btns2',JSON.stringify(btnCfg))}
+ localStorage.setItem('rally-btns3',JSON.stringify(btnCfg))}
 function syncBtnSliders(){
- const c=btnCfg[document.getElementById('btnPick').value]||{size:72,x:0,y:0,op:1};
+ const c=btnCfg[document.getElementById('btnPick').value]||{size:104,x:0,y:0,op:1};
  document.getElementById('btnSize').value=c.size;
  document.getElementById('btnX').value=c.x;
  document.getElementById('btnY').value=c.y;
@@ -578,7 +578,7 @@ document.getElementById('btnPick').addEventListener('change',syncBtnSliders);
 for(const[id,key,div]of[['btnSize','size',1],['btnX','x',1],['btnY','y',1],['btnOp','op',100]])
  document.getElementById(id).addEventListener('input',e=>{
   const pick=document.getElementById('btnPick').value;
-  btnCfg[pick]=btnCfg[pick]||{size:72,x:0,y:0,op:1};
+  btnCfg[pick]=btnCfg[pick]||{size:104,x:0,y:0,op:1};
   btnCfg[pick][key]=+e.target.value/div;applyBtnSettings()});
 syncBtnSliders();applyBtnSettings();
 const autoBtn=document.getElementById('autoBtn');
