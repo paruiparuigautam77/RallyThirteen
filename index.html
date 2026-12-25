@@ -129,10 +129,10 @@ const GFX=[
  ['ripple','7. Ripple simulation'],['smoke','8. Volumetric smoke'],
  ['haze','9. Heat haze distortion'],['rays','10. God rays'],
  ['mblur','11. Per-object motion blur']];
-const gfxOn={};GFX.forEach(([k])=>gfxOn[k]=true);
+const gfxOn={};GFX.forEach(([k])=>gfxOn[k]=false);
 const gfxEl=document.getElementById('gfx');
 GFX.forEach(([k,label])=>{const l=document.createElement('label');
- l.innerHTML=`<input type="checkbox" checked> ${label}`;
+ l.innerHTML=`<input type="checkbox"> ${label}`;
  l.querySelector('input').onchange=e=>{gfxOn[k]=e.target.checked;applyGfx()};
  gfxEl.appendChild(l)});
 
@@ -639,17 +639,6 @@ function animate(){
  renderFrame();
 }
 animate();
-let swipeX=null,swipeY=null;
-addEventListener('touchstart',e=>{const t=e.changedTouches[0];
- if(e.target.closest('#touch,#menu,button'))return;
- swipeX=t.clientX;swipeY=t.clientY},{passive:true});
-addEventListener('touchend',e=>{if(swipeX===null)return;
- const t=e.changedTouches[0],dx=t.clientX-swipeX,dy=t.clientY-swipeY;
- if(Math.max(Math.abs(dx),Math.abs(dy))>55){
-  camMode=(camMode+(dx+dy>0?1:2))%3;
-  msg.textContent=['📷 Chase cam','📷 Close cam','📷 Top cam'][camMode];
-  setTimeout(()=>{if(racing&&countdown<=0)msg.textContent=''},1100)}
- swipeX=swipeY=null},{passive:true});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);postRT.setSize(innerWidth*renderer.getPixelRatio(),innerHeight*renderer.getPixelRatio())});
 </script></body></html>
