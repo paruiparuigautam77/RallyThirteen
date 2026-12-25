@@ -20,9 +20,9 @@ canvas{display:block}
 #respawnBtn{position:absolute;top:calc(150px + env(safe-area-inset-top));right:132px;display:none;pointer-events:auto;
  cursor:pointer;background:linear-gradient(135deg,#fbbf24,#f97316);color:#1c1206;border:0;border-radius:999px;
  padding:11px 16px;font-weight:950;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
-#autoBtn{position:absolute;top:calc(276px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
+#autoBtn{position:absolute;top:calc(228px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
 #autoBtn.on{background:linear-gradient(135deg,#fbbf24,#f97316);color:#1c1206}
-#setBtn{position:absolute;top:calc(228px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
+#setBtn{position:absolute;top:calc(180px + env(safe-area-inset-top));right:68px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
 #setPanel{position:fixed;top:50%;transform:translateY(-50%);right:10px;display:none;flex-direction:column;gap:10px;background:rgba(10,14,24,.88);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:14px;pointer-events:auto;font-size:14px;font-weight:750;z-index:12;max-height:92dvh;overflow-y:auto;max-width:92vw}
 #setPanel.open{display:flex}
 #setPanel label{display:flex;justify-content:space-between;align-items:center;gap:14px}
@@ -80,7 +80,7 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
  <button id="exitBtn">⬅ Exit</button><button id="fsBtn" title="Fullscreen">⛶</button>
  <button id="setBtn" title="Settings">⚙️</button><button id="autoBtn" title="Auto acceleration">🚀</button>
  <div id="setPanel">
-  <label>🚀 Auto-speed <input type="checkbox" id="autoSpeed"></label>
+  <label>🚀 Auto-speed <input type="checkbox" id="autoSpeed"></label><div id="gfxSlot"></div>
   <label>Button <select id="btnPick">
    <option value="tL">◀ Left</option><option value="tR">▶ Right</option>
    <option value="tG">▲ Forward</option><option value="tB">▼ Reverse</option>
@@ -553,7 +553,13 @@ for(const[id,k]of[['tL','l'],['tR','r'],['tG','g'],['tB','b']]){
  el.addEventListener('pointercancel',release);
  el.addEventListener('contextmenu',e=>e.preventDefault())}
 const setPanel=document.getElementById('setPanel');
-document.getElementById('setBtn').onclick=()=>setPanel.classList.toggle('open');
+document.getElementById('gfxSlot').appendChild(document.getElementById('gfx'));
+let setIdle=null;
+function armSetIdle(){clearTimeout(setIdle);
+ setIdle=setTimeout(()=>setPanel.classList.remove('open'),10000)}
+setPanel.addEventListener('pointerdown',armSetIdle);
+setPanel.addEventListener('input',armSetIdle);
+document.getElementById('setBtn').onclick=()=>{setPanel.classList.toggle('open');armSetIdle()};
 const autoEl=document.getElementById('autoSpeed');autoEl.checked=autoSpeed;
 autoEl.onchange=()=>{autoSpeed=autoEl.checked;
  localStorage.setItem('rally-autospeed',autoSpeed?'1':'0')};
