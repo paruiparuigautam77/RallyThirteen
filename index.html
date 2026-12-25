@@ -83,7 +83,12 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
   <label>🚀 Auto-speed <input type="checkbox" id="autoSpeed"></label>
   <label>Button <select id="btnPick">
    <option value="tL">◀ Left</option><option value="tR">▶ Right</option>
-   <option value="tG">▲ Forward</option><option value="tB">▼ Reverse</option></select></label>
+   <option value="tG">▲ Forward</option><option value="tB">▼ Reverse</option>
+   <option value="autoBtn">🚀 Auto</option><option value="setBtn">⚙️ Settings</option>
+   <option value="fsBtn">⛶ Fullscreen</option><option value="exitBtn">⬅ Exit</option>
+   <option value="respawnBtn">↩ Respawn</option><option value="minimap">🗺️ Minimap</option>
+   <option value="time">⏱️ Timer</option><option value="speed">Speed</option>
+   <option value="lap">Lap</option></select></label>
   <label>Size <input type="range" id="btnSize" min="52" max="110" value="72"></label>
   <label>Move ↔ <input type="range" id="btnX" min="-60" max="160" value="0"></label>
   <label>Move ↕ <input type="range" id="btnY" min="-160" max="90" value="0"></label>
@@ -384,6 +389,13 @@ function buildWorld(){
   const cx=p.x+side.x*s*(W+.7),cz=p.z+side.z*s*(W+.7);
   cone.position.set(cx,heightAt(cx,cz)+.52,cz);cone.castShadow=true;world.add(cone);
   colliders.push({x:cx,z:cz,r:.5,soft:true,mesh:cone,vx:0,vz:0,spin:0,fly:0})}
+ for(let i=0;i<90;i++){const a=R()*Math.PI*2,rad=30+R()*270;
+  const sx=Math.cos(a)*rad,sz=Math.sin(a)*rad;
+  const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.32+R()*.3,0),
+   M(0x8a8f98,.95));
+  stone.position.set(sx,heightAt(sx,sz)+.25,sz);
+  stone.rotation.set(R()*3,R()*3,R()*3);stone.castShadow=true;world.add(stone);
+  colliders.push({x:sx,z:sz,r:.55,soft:true,mesh:stone,stone:true})}
  // ripple pond in the infield
  pondMat=new THREE.ShaderMaterial({transparent:true,
   uniforms:{time:{value:0},on:{value:1},deep:{value:new THREE.Color(stageDef.night?0x0a2a4a:0x1d6fb8)},
@@ -505,7 +517,9 @@ dust.frustumCulled=false;scene.add(dust);let dustI=0;
 const SHARD=500,shardPos=new Float32Array(SHARD*3),shardVel=new Float32Array(SHARD*3),shardLife=new Float32Array(SHARD);
 const shardGeo=new THREE.BufferGeometry();
 shardGeo.setAttribute('position',new THREE.BufferAttribute(shardPos,3));
-const shards=new THREE.Points(shardGeo,new THREE.PointsMaterial({color:0xf97316,size:.32,transparent:true,opacity:.95}));
+const shardCol=new Float32Array(SHARD*3);
+shardGeo.setAttribute('color',new THREE.BufferAttribute(shardCol,3));
+const shards=new THREE.Points(shardGeo,new THREE.PointsMaterial({vertexColors:true,size:.32,transparent:true,opacity:.95}));
 shards.frustumCulled=false;scene.add(shards);let shardI=0;
 function breakCone(c){
  c.dead=true;if(c.mesh)c.mesh.visible=false;
@@ -514,7 +528,10 @@ function breakCone(c){
   shardVel[i*3]=(Math.random()-.5)*9+vel.x*.45;
   shardVel[i*3+1]=2.5+Math.random()*5.5;
   shardVel[i*3+2]=(Math.random()-.5)*9+vel.z*.45;
-  shardLife[i]=.9+Math.random()*.7}}
+  shardLife[i]=.9+Math.random()*.7;
+  const col=c.stone?[.55,.57,.6]:[1,.45,.1];
+  shardCol[i*3]=col[0];shardCol[i*3+1]=col[1];shardCol[i*3+2]=col[2]}
+ shardGeo.attributes.color.needsUpdate=true}
 
 let car=null,racing=false,countdown=0,raceTime=0,lap=1,lastT=0,progress=0,camMode=0;
 let vel=new THREE.Vector3(),heading=0,steerVis=0;
@@ -542,9 +559,13 @@ autoEl.onchange=()=>{autoSpeed=autoEl.checked;
  localStorage.setItem('rally-autospeed',autoSpeed?'1':'0')};
 const btnCfg=JSON.parse(localStorage.getItem('rally-btns2')||'{}');
 function applyBtnSettings(){
- for(const id of['tL','tR','tG','tB']){
+ for(const id of['tL','tR','tG','tB','autoBtn','setBtn','fsBtn','exitBtn','respawnBtn','minimap','time','speed','lap']){
   const c=btnCfg[id]||{size:72,x:0,y:0,op:1},el=document.getElementById(id);
-  el.style.width=c.size+'px';el.style.height=c.size+'px';el.style.opacity=c.op;
+  if(['tL','tR','tG','tB','minimap'].includes(id)){
+   el.style.width=c.size*(id==='minimap'?1.83:1)+'px';
+   el.style.height=c.size*(id==='minimap'?1.83:1)+'px'}
+  else el.style.fontSize=(c.size/4.5)+'px';
+  el.style.opacity=c.op;
   el.style.transform=`translate(${c.x}px,${-c.y}px)`}
  localStorage.setItem('rally-btns2',JSON.stringify(btnCfg))}
 function syncBtnSliders(){
