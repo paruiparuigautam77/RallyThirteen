@@ -15,7 +15,7 @@ canvas{display:block}
 #lap{top:calc(8px + env(safe-area-inset-top));left:212px;font-size:14px;text-align:left;font-size:15px}
 #speed{left:132px;font-size:22px;top:calc(10px + env(safe-area-inset-top));text-align:left;min-width:70px}
 #speed small{display:block;font-size:11px;opacity:.8}
-#minimap{position:absolute;top:calc(10px + env(safe-area-inset-top));right:132px;width:132px;height:132px;
+#minimap{position:absolute;top:calc(10px + env(safe-area-inset-top));right:132px;width:99px;height:99px;
  background:rgba(10,14,24,.55);border:1px solid rgba(255,255,255,.3);border-radius:16px;pointer-events:none}
 #respawnBtn{position:absolute;top:calc(150px + env(safe-area-inset-top));right:132px;display:none;pointer-events:auto;
  cursor:pointer;background:linear-gradient(135deg,#fbbf24,#f97316);color:#1c1206;border:0;border-radius:999px;
@@ -23,7 +23,7 @@ canvas{display:block}
 #autoBtn{position:absolute;top:calc(276px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
 #autoBtn.on{background:linear-gradient(135deg,#fbbf24,#f97316);color:#1c1206}
 #setBtn{position:absolute;top:calc(228px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
-#setPanel{position:absolute;top:calc(324px + env(safe-area-inset-top));right:10px;display:none;flex-direction:column;gap:10px;background:rgba(10,14,24,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:14px;pointer-events:auto;font-size:14px;font-weight:750;z-index:9}
+#setPanel{position:fixed;top:50%;transform:translateY(-50%);right:10px;display:none;flex-direction:column;gap:10px;background:rgba(10,14,24,.88);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:14px;pointer-events:auto;font-size:14px;font-weight:750;z-index:12;max-height:92dvh;overflow-y:auto;max-width:92vw}
 #setPanel.open{display:flex}
 #setPanel label{display:flex;justify-content:space-between;align-items:center;gap:14px}
 #setPanel input[type=range]{width:130px;accent-color:#f59e0b}
@@ -562,8 +562,8 @@ function applyBtnSettings(){
  for(const id of['tL','tR','tG','tB','autoBtn','setBtn','fsBtn','exitBtn','respawnBtn','minimap','time','speed','lap']){
   const c=btnCfg[id]||{size:104,x:0,y:0,op:1},el=document.getElementById(id);
   if(['tL','tR','tG','tB','minimap'].includes(id)){
-   el.style.width=c.size*(id==='minimap'?1.83:1)+'px';
-   el.style.height=c.size*(id==='minimap'?1.83:1)+'px'}
+   el.style.width=c.size*(id==='minimap'?0.95:1)+'px';
+   el.style.height=c.size*(id==='minimap'?0.95:1)+'px'}
   else el.style.fontSize=(c.size/4.5)+'px';
   el.style.opacity=c.op;
   el.style.transform=`translate(${c.x}px,${-c.y}px)`}
