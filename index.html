@@ -20,6 +20,12 @@ canvas{display:block}
 #respawnBtn{position:absolute;top:calc(150px + env(safe-area-inset-top));right:132px;display:none;pointer-events:auto;
  cursor:pointer;background:linear-gradient(135deg,#fbbf24,#f97316);color:#1c1206;border:0;border-radius:999px;
  padding:11px 16px;font-weight:950;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#setBtn{position:absolute;top:calc(228px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
+#setPanel{position:absolute;top:calc(276px + env(safe-area-inset-top));right:10px;display:none;flex-direction:column;gap:10px;background:rgba(10,14,24,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:14px;pointer-events:auto;font-size:14px;font-weight:750;z-index:9}
+#setPanel.open{display:flex}
+#setPanel label{display:flex;justify-content:space-between;align-items:center;gap:14px}
+#setPanel input[type=range]{width:130px;accent-color:#f59e0b}
+#setPanel input[type=checkbox]{width:20px;height:20px;accent-color:#f59e0b}
 #fsBtn{position:absolute;top:calc(180px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;background:rgba(10,14,24,.6);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:9px 13px;font-size:16px}
 #exitBtn{position:absolute;top:calc(132px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;
  background:rgba(10,14,24,.6);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.35);
@@ -70,6 +76,13 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
  <div class="pill" id="time">0:00.00<small>BEST —</small></div>
  <div class="pill" id="lap">LAP 1/3</div>
  <button id="exitBtn">⬅ Exit</button><button id="fsBtn" title="Fullscreen">⛶</button>
+ <button id="setBtn" title="Settings">⚙️</button>
+ <div id="setPanel">
+  <label>🚀 Auto-speed <input type="checkbox" id="autoSpeed"></label>
+  <label>Button size <input type="range" id="btnSize" min="52" max="104" value="72"></label>
+  <label>Button height <input type="range" id="btnLift" min="0" max="90" value="18"></label>
+  <label>Button opacity <input type="range" id="btnOp" min="25" max="100" value="100"></label>
+ </div>
  <div class="pill" id="speed">0<small>KM/H</small></div>
  <div id="msg"></div>
  <canvas id="minimap" width="132" height="132"></canvas>
@@ -492,10 +505,40 @@ addEventListener('keydown',e=>{keys[e.code]=true;
  if(e.code==='KeyR'&&racing)resetToTrack();
  if(e.code==='Escape')exitToMenu()});
 addEventListener('keyup',e=>keys[e.code]=false);
+let autoSpeed=localStorage.getItem('rally-autospeed')==='1';
 for(const[id,k]of[['tL','l'],['tR','r'],['tG','g'],['tB','b']]){
- const el=document.getElementById(id);
- el.addEventListener('pointerdown',e=>{e.preventDefault();touch[k]=1});
- for(const ev of['pointerup','pointerleave','pointercancel'])el.addEventListener(ev,()=>touch[k]=0)}
+ const el=document.getElementById(id);const held=new Set();
+ el.style.touchAction='none';
+ el.addEventListener('pointerdown',e=>{e.preventDefault();
+  try{el.setPointerCapture(e.pointerId)}catch(_){}
+  held.add(e.pointerId);touch[k]=1});
+ const release=e=>{held.delete(e.pointerId);if(!held.size)touch[k]=0};
+ el.addEventListener('pointerup',release);
+ el.addEventListener('pointercancel',release);
+ el.addEventListener('contextmenu',e=>e.preventDefault())}
+const setPanel=document.getElementById('setPanel');
+document.getElementById('setBtn').onclick=()=>setPanel.classList.toggle('open');
+const autoEl=document.getElementById('autoSpeed');autoEl.checked=autoSpeed;
+autoEl.onchange=()=>{autoSpeed=autoEl.checked;
+ localStorage.setItem('rally-autospeed',autoSpeed?'1':'0')};
+function applyBtnSettings(){
+ const size=+document.getElementById('btnSize').value;
+ const lift=+document.getElementById('btnLift').value;
+ const op=+document.getElementById('btnOp').value/100;
+ document.querySelectorAll('.tbtn').forEach(b=>{
+  b.style.width=size+'px';b.style.height=size+'px';b.style.opacity=op});
+ document.getElementById('tL').style.bottom=lift+'px';
+ document.getElementById('tR').style.bottom=lift+'px';
+ document.getElementById('tB').style.bottom=lift+'px';
+ document.getElementById('tB').style.right=(size+30)+'px';
+ localStorage.setItem('rally-btns',JSON.stringify({size,lift,op}))}
+try{const saved=JSON.parse(localStorage.getItem('rally-btns')||'null');
+ if(saved){document.getElementById('btnSize').value=saved.size;
+  document.getElementById('btnLift').value=saved.lift;
+  document.getElementById('btnOp').value=saved.op*100}}catch(_){}
+for(const id of['btnSize','btnLift','btnOp'])
+ document.getElementById(id).addEventListener('input',applyBtnSettings);
+applyBtnSettings();
 function makeGhost(){
  if(ghost)scene.remove(ghost);
  ghost=car.group.clone(true);
@@ -598,7 +641,7 @@ function animate(){
   if(countdown<=0)msg.textContent=''}
  else{
   raceTime+=dt;
-  const gas=(keys.KeyW||keys.ArrowUp||touch.g)?1:0;
+  const gas=(keys.KeyW||keys.ArrowUp||touch.g||autoSpeed)?1:0;
   const brake=(keys.KeyS||keys.ArrowDown||touch.b)?1:0;
   const left=(keys.KeyA||keys.ArrowLeft||touch.l)?1:0;
   const right=(keys.KeyD||keys.ArrowRight||touch.r)?1:0;
