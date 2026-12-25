@@ -267,6 +267,15 @@ function buildWorld(){
  const ground=new THREE.Mesh(gg,
   new THREE.MeshStandardMaterial({color:gTex?0xffffff:stageDef.ground,roughness:1,map:gTex,bumpMap:gfxOn.photo?heightTex:null,bumpScale:.6}));
  ground.receiveShadow=true;world.add(ground);
+ {const ring=new THREE.Mesh(new THREE.TorusGeometry(318,.35,8,140),
+   new THREE.MeshStandardMaterial({color:0xff5533,emissive:0x661100}));
+  ring.rotation.x=Math.PI/2;ring.position.y=1.1;world.add(ring);
+  const postGeo=new THREE.CylinderGeometry(.22,.22,2.4,6);
+  const postMat=new THREE.MeshStandardMaterial({color:0xffffff});
+  for(let i=0;i<72;i++){const a=i/72*Math.PI*2;
+   const post=new THREE.Mesh(postGeo,postMat);
+   post.position.set(Math.cos(a)*318,heightAt(Math.cos(a)*318,Math.sin(a)*318)+1.2,Math.sin(a)*318);
+   world.add(post)}}
  // dirt ribbon
  const SEG=360,W=7.2,pos=[],idx=[],uv=[];
  for(let i=0;i<=SEG;i++){const t=i/SEG,p=curve.getPointAt(t),tan=curve.getTangentAt(t);
@@ -563,6 +572,11 @@ function animate(){
   vel.multiplyScalar(Math.exp(-(gas?.12:.55)*dt));
   const sp=vel.length();if(sp>carDef.top)vel.multiplyScalar(carDef.top/sp);
   car.group.position.addScaledVector(vel,dt);
+  {const bd=Math.hypot(car.group.position.x,car.group.position.z),B=318;
+   if(bd>B){car.group.position.x*=B/bd;car.group.position.z*=B/bd;
+    const nx=car.group.position.x/B,nz=car.group.position.z/B;
+    const vn=vel.x*nx+vel.z*nz;
+    if(vn>0){vel.x-=vn*nx*1.4;vel.z-=vn*nz*1.4;vel.multiplyScalar(.6)}}}
   // object collision: push out + lose speed
   for(const c of colliders){
    const dx=car.group.position.x-c.x,dz=car.group.position.z-c.z;
@@ -585,7 +599,7 @@ function animate(){
   if(sp>9&&(Math.abs(lat)>3||gas)){
    for(let k=0;k<3;k++){const i=dustI++%DUST;const bp=car.group.position;
     dustPos[i*3]=bp.x-nf.x*1.8+(Math.random()-.5)*1.4;
-    dustPos[i*3+1]=.35+Math.random()*.5;
+    dustPos[i*3+1]=gy+.45+Math.random()*.5;
     dustPos[i*3+2]=bp.z-nf.z*1.8+(Math.random()-.5)*1.4;dustLife[i]=1}}
   for(let i=0;i<DUST;i++){if(dustLife[i]>0){dustLife[i]-=dt*.8;dustPos[i*3+1]+=dt*1.1;
    if(dustLife[i]<=0)dustPos[i*3+1]=-10}}
@@ -625,6 +639,17 @@ function animate(){
  renderFrame();
 }
 animate();
+let swipeX=null,swipeY=null;
+addEventListener('touchstart',e=>{const t=e.changedTouches[0];
+ if(e.target.closest('#touch,#menu,button'))return;
+ swipeX=t.clientX;swipeY=t.clientY},{passive:true});
+addEventListener('touchend',e=>{if(swipeX===null)return;
+ const t=e.changedTouches[0],dx=t.clientX-swipeX,dy=t.clientY-swipeY;
+ if(Math.max(Math.abs(dx),Math.abs(dy))>55){
+  camMode=(camMode+(dx+dy>0?1:2))%3;
+  msg.textContent=['📷 Chase cam','📷 Close cam','📷 Top cam'][camMode];
+  setTimeout(()=>{if(racing&&countdown<=0)msg.textContent=''},1100)}
+ swipeX=swipeY=null},{passive:true});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);postRT.setSize(innerWidth*renderer.getPixelRatio(),innerHeight*renderer.getPixelRatio())});
 </script></body></html>
