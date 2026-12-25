@@ -14,6 +14,9 @@ canvas{display:block}
 #lap{top:calc(10px + env(safe-area-inset-top));right:10px;text-align:right;font-size:15px}
 #speed{right:12px;bottom:calc(96px + env(safe-area-inset-bottom));text-align:center;font-size:30px;min-width:104px}
 #speed small{display:block;font-size:11px;opacity:.8}
+#exitBtn{position:absolute;top:calc(64px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;
+ background:rgba(10,14,24,.6);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.35);
+ color:#fff;border-radius:14px;padding:9px 14px;font-weight:850;font-size:14px;display:none}
 #msg{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:clamp(38px,10vw,74px);font-weight:950;
  text-shadow:0 6px 30px rgba(0,0,0,.5);letter-spacing:1px;text-align:center}
 #menu{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
@@ -49,6 +52,7 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
 <div id="hud">
  <div class="pill" id="time">0:00.00<small>BEST —</small></div>
  <div class="pill" id="lap">LAP 1/3</div>
+ <button id="exitBtn">⬅ Exit</button>
  <div class="pill" id="speed">0<small>KM/H</small></div>
  <div id="msg"></div>
 </div>
@@ -105,9 +109,12 @@ GFX.forEach(([k,label])=>{const l=document.createElement('label');
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.14;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,600);
-const hemi=new THREE.HemisphereLight(0xdff2ff,0x5a6b4a,1.15);scene.add(hemi);
+const hemi=new THREE.HemisphereLight(0xdff2ff,0x6b7a52,1.35);scene.add(hemi);
+scene.add(new THREE.AmbientLight(0xbfd4e6,.32));
 const sun=new THREE.DirectionalLight(0xfff2d8,1.6);sun.position.set(60,90,30);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;
 sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);scene.add(sun.target);
@@ -201,10 +208,16 @@ function renderFrame(){
 function rng(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return s/2147483647}}
 
 // track spline
-let trackPts=[],curve=null,world=null;
+let trackPts=[],curve=null,world=null,colliders=[];
+function heightAt(x,z){
+ let h=Math.sin(x*.021)*Math.cos(z*.017)*1.7+Math.sin(x*.008+1.7)*Math.cos(z*.011)*2.6
+      +Math.sin((x+z)*.045)*.45;
+ const dPond=Math.hypot(x,z);
+ h*=THREE.MathUtils.smoothstep(dPond,26,70); // flat pond infield
+ return h}
 function buildWorld(){
  if(world){scene.remove(world)}
- world=new THREE.Group();scene.add(world);
+ world=new THREE.Group();scene.add(world);colliders=[];
  const R=rng(stageDef.seed);trackPts=[];
  const N=14;
  for(let i=0;i<N;i++){const a=i/N*Math.PI*2;const rad=95+R()*55;
@@ -216,14 +229,19 @@ function buildWorld(){
  const gTex=gfxOn.photo?noiseTex(256,'#'+new THREE.Color(stageDef.ground).getHexString(),
    ['#00000033','#ffffff2a','#3d5a2a','#7a9a52']):null;
  if(gTex)gTex.repeat.set(90,90);
- const ground=new THREE.Mesh(new THREE.CircleGeometry(340,48),
+ const gg=new THREE.PlaneGeometry(700,700,120,120);gg.rotateX(-Math.PI/2);
+ {const pa=gg.attributes.position;
+  for(let i=0;i<pa.count;i++)pa.setY(i,heightAt(pa.getX(i),pa.getZ(i))-.06);
+  gg.computeVertexNormals()}
+ const ground=new THREE.Mesh(gg,
   new THREE.MeshStandardMaterial({color:gTex?0xffffff:stageDef.ground,roughness:1,map:gTex,bumpMap:gfxOn.photo?heightTex:null,bumpScale:.6}));
- ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;world.add(ground);
+ ground.receiveShadow=true;world.add(ground);
  // dirt ribbon
  const SEG=360,W=7.2,pos=[],idx=[],uv=[];
  for(let i=0;i<=SEG;i++){const t=i/SEG,p=curve.getPointAt(t),tan=curve.getTangentAt(t);
   const side=new THREE.Vector3(-tan.z,0,tan.x).normalize();
-  pos.push(p.x-side.x*W,0,p.z-side.z*W,p.x+side.x*W,0,p.z+side.z*W);
+  const lx=p.x-side.x*W,lz=p.z-side.z*W,rx=p.x+side.x*W,rz=p.z+side.z*W;
+  pos.push(lx,heightAt(lx,lz)+.03,lz,rx,heightAt(rx,rz)+.03,rz);
   uv.push(0,t*160,1,t*160);
   if(i<SEG){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}}
  const tg=new THREE.BufferGeometry();
@@ -253,13 +271,16 @@ function buildWorld(){
  // start arch + line
  const p0=curve.getPointAt(0),t0=curve.getTangentAt(0),ang=Math.atan2(t0.x,t0.z);
  const line=new THREE.Mesh(new THREE.PlaneGeometry(W*2,2.4),M(0xffffff,.6));
- line.rotation.x=-Math.PI/2;line.rotation.z=-ang;line.position.set(p0.x,.02,p0.z);world.add(line);
+ line.rotation.x=-Math.PI/2;line.rotation.z=-ang;
+ line.position.set(p0.x,heightAt(p0.x,p0.z)+.06,p0.z);world.add(line);
  const archM=M(0xf97316,.6);
  for(const s of[-1,1]){const post=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,8,10),archM);
   const side=new THREE.Vector3(-t0.z,0,t0.x);
-  post.position.set(p0.x+side.x*s*(W+1),4,p0.z+side.z*s*(W+1));post.castShadow=true;world.add(post)}
+  const px=p0.x+side.x*s*(W+1),pz=p0.z+side.z*s*(W+1);
+  post.position.set(px,heightAt(px,pz)+4,pz);post.castShadow=true;world.add(post);
+  colliders.push({x:px,z:pz,r:.75})}
  const banner=new THREE.Mesh(new THREE.BoxGeometry(W*2+2.6,1.5,.4),archM);
- banner.position.set(p0.x,7.6,p0.z);banner.rotation.y=ang;world.add(banner);
+ banner.position.set(p0.x,heightAt(p0.x,p0.z)+7.6,p0.z);banner.rotation.y=ang;world.add(banner);
  // trees / rocks / cones
  const trunkM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,
    map:gfxOn.photo?barkTex:null,bumpMap:gfxOn.photo?heightTex:null,bumpScale:.8});
@@ -280,13 +301,18 @@ function buildWorld(){
     top.position.y=h+1.1;tr.add(top)}
    else{for(let k=0;k<3;k++){const cone=new THREE.Mesh(new THREE.ConeGeometry(1.9-k*.45,2.6,9),leafM);
     cone.position.y=h+1+k*1.25;cone.castShadow=true;tr.add(cone)}}
-   tr.position.set(x,0,z);tr.scale.setScalar(.9+R()*.9);world.add(tr)}
+   tr.position.set(x,heightAt(x,z),z);const ts=.9+R()*.9;tr.scale.setScalar(ts);world.add(tr);
+   colliders.push({x,z,r:.85*ts})}
   else{const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.8+R()*1.7,0),rockM);
-   rock.position.set(x,.5,z);rock.rotation.set(R()*3,R()*3,R()*3);rock.castShadow=true;world.add(rock)}}
+   const rr=.8+R()*1.7;rock.scale.setScalar(rr/1.4);
+   rock.position.set(x,heightAt(x,z)+.5,z);rock.rotation.set(R()*3,R()*3,R()*3);rock.castShadow=true;world.add(rock);
+   colliders.push({x,z,r:rr*.95})}}
  for(let i=0;i<70;i++){const t=i/70,p=curve.getPointAt(t),tan=curve.getTangentAt(t);
   const side=new THREE.Vector3(-tan.z,0,tan.x),s=i%2?1:-1;
   const cone=new THREE.Mesh(new THREE.ConeGeometry(.42,1.05,10),M(0xf97316,.7));
-  cone.position.set(p.x+side.x*s*(W+.7),.52,p.z+side.z*s*(W+.7));cone.castShadow=true;world.add(cone)}
+  const cx=p.x+side.x*s*(W+.7),cz=p.z+side.z*s*(W+.7);
+  cone.position.set(cx,heightAt(cx,cz)+.52,cz);cone.castShadow=true;world.add(cone);
+  colliders.push({x:cx,z:cz,r:.5,soft:true})}
  // ripple pond in the infield
  pondMat=new THREE.ShaderMaterial({transparent:true,
   uniforms:{time:{value:0},on:{value:1},deep:{value:new THREE.Color(stageDef.night?0x0a2a4a:0x1d6fb8)},
@@ -310,7 +336,7 @@ function buildWorld(){
  for(let i=0;i<16;i++){const a=i/16*Math.PI*2+R()*.3;
   const hill=new THREE.Mesh(new THREE.ConeGeometry(55+R()*45,26+R()*30,7),
    M(new THREE.Color(stageDef.ground).multiplyScalar(.82).getHex(),1));
-  hill.position.set(Math.cos(a)*330,0,Math.sin(a)*330);world.add(hill)}
+  hill.position.set(Math.cos(a)*330,-2,Math.sin(a)*330);world.add(hill)}
  if(stageDef.night){const sp=[];for(let i=0;i<700;i++){const a=R()*6.28,e=R()*1.2;
    sp.push(Math.cos(a)*Math.cos(e)*480,Math.sin(e)*480+20,Math.sin(a)*Math.cos(e)*480)}
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
@@ -406,7 +432,7 @@ const keys={};const touch={l:0,r:0,g:0,b:0};
 addEventListener('keydown',e=>{keys[e.code]=true;
  if(e.code==='KeyC')camMode=(camMode+1)%3;
  if(e.code==='KeyR'&&racing)resetToTrack();
- if(e.code==='Escape'){racing=false;document.getElementById('menu').style.display='flex'}});
+ if(e.code==='Escape')exitToMenu()});
 addEventListener('keyup',e=>keys[e.code]=false);
 for(const[id,k]of[['tL','l'],['tR','r'],['tG','g'],['tB','b']]){
  const el=document.getElementById(id);
@@ -435,7 +461,7 @@ function bestKey(){return 'rally-best-'+stageDef.id+'-'+carDef.id}
 function placeAtStart(){
  const p=curve.getPointAt(0),tan=curve.getTangentAt(0);
  heading=Math.atan2(tan.x,tan.z);vel.set(0,0,0);
- car.group.position.set(p.x,0,p.z);car.group.rotation.set(0,heading,0);
+ car.group.position.set(p.x,heightAt(p.x,p.z),p.z);car.group.rotation.set(0,heading,0);
  lastT=0;progress=0;lap=1;raceTime=0;
 }
 function resetToTrack(){
@@ -443,8 +469,12 @@ function resetToTrack(){
   const d=q.distanceToSquared(car.group.position);if(d<bd){bd=d;best=i/200}}
  const p=curve.getPointAt(best),tan=curve.getTangentAt(best);
  heading=Math.atan2(tan.x,tan.z);vel.multiplyScalar(.25);
- car.group.position.set(p.x,0,p.z);
+ car.group.position.set(p.x,heightAt(p.x,p.z),p.z);
 }
+const exitBtn=document.getElementById('exitBtn');
+function exitToMenu(){racing=false;countdown=0;msg.textContent='';
+ exitBtn.style.display='none';document.getElementById('menu').style.display='flex'}
+exitBtn.onclick=exitToMenu;
 document.getElementById('start').onclick=()=>{
  buildWorld();
  if(car)scene.remove(car.group);
@@ -452,6 +482,7 @@ document.getElementById('start').onclick=()=>{
  car.beam.intensity=stageDef.night?260:0;
  placeAtStart();
  document.getElementById('menu').style.display='none';
+ exitBtn.style.display='block';
  countdown=3.6;racing=true;
  const best=localStorage.getItem(bestKey());
  document.querySelector('#time small').textContent='BEST '+(best?fmt(+best):'—');
@@ -501,11 +532,23 @@ function animate(){
   vel.multiplyScalar(Math.exp(-(gas?.12:.55)*dt));
   const sp=vel.length();if(sp>carDef.top)vel.multiplyScalar(carDef.top/sp);
   car.group.position.addScaledVector(vel,dt);
-  car.group.position.y=Math.abs(Math.sin(raceTime*22))*Math.min(sp/40,1)*.045;
+  // object collision: push out + lose speed
+  for(const c of colliders){
+   const dx=car.group.position.x-c.x,dz=car.group.position.z-c.z;
+   const rr=c.r+1.05,d2=dx*dx+dz*dz;
+   if(d2<rr*rr&&d2>1e-6){const d=Math.sqrt(d2),push=(rr-d);
+    car.group.position.x+=dx/d*push;car.group.position.z+=dz/d*push;
+    const vn=vel.x*dx/d+vel.z*dz/d;
+    if(vn<0){vel.x-=vn*dx/d*(c.soft?.55:1.35);vel.z-=vn*dz/d*(c.soft?.55:1.35);
+     vel.multiplyScalar(c.soft?.82:.55)}}}
+  const gy=heightAt(car.group.position.x,car.group.position.z);
+  car.group.position.y=gy+Math.abs(Math.sin(raceTime*22))*Math.min(sp/40,1)*.045;
   steerVis+=((left-right)*.5-steerVis)*Math.min(1,dt*9);
   car.group.rotation.set(0,heading,0);
   car.group.rotateZ(-steerVis*Math.min(sp/34,1)*.14);
-  car.group.rotateX(THREE.MathUtils.clamp((gas?-1:brake?1:0)*.02,-.03,.03));
+  const ahead=heightAt(car.group.position.x+nf.x*2.4,car.group.position.z+nf.z*2.4);
+  const behind=heightAt(car.group.position.x-nf.x*2.4,car.group.position.z-nf.z*2.4);
+  car.group.rotateX(Math.atan2(behind-ahead,4.8)+THREE.MathUtils.clamp((gas?-1:brake?1:0)*.02,-.03,.03));
   car.wheels.forEach((w,i)=>{w.rotation.x+=speedF*dt/.46;if(i<2)w.rotation.y=steerVis*.8});
   // dust
   if(sp>9&&(Math.abs(lat)>3||gas)){
@@ -527,7 +570,8 @@ function animate(){
     const prev=localStorage.getItem(bestKey());
     if(!prev||raceTime<+prev)localStorage.setItem(bestKey(),raceTime);
     msg.innerHTML=`🏆 FINISH!<br>${fmt(raceTime)}`;
-    setTimeout(()=>{msg.textContent='';document.getElementById('menu').style.display='flex'},3400)}
+    setTimeout(()=>{msg.textContent='';exitBtn.style.display='none';
+     document.getElementById('menu').style.display='flex'},3400)}
    else{lap++;msg.textContent='LAP '+lap+' 🏁';setTimeout(()=>{if(racing)msg.textContent=''},1600)}}
   lapEl.textContent=`LAP ${Math.min(lap,3)}/3`;
   timeEl.firstChild.textContent=fmt(raceTime);
