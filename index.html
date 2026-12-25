@@ -13,15 +13,15 @@ canvas{display:block}
  border-radius:16px;padding:9px 14px;font-weight:800}
 #time{top:calc(10px + env(safe-area-inset-top));left:10px;font-size:19px}
 #time small{display:block;font-size:11px;opacity:.8;font-weight:700}
-#lap{top:calc(10px + env(safe-area-inset-top));right:10px;text-align:right;font-size:15px}
-#speed{right:12px;bottom:calc(96px + env(safe-area-inset-bottom));text-align:center;font-size:30px;min-width:104px}
+#lap{top:calc(86px + env(safe-area-inset-top));right:10px;text-align:right;font-size:15px}
+#speed{right:10px;top:calc(10px + env(safe-area-inset-top));text-align:center;font-size:30px;min-width:104px}
 #speed small{display:block;font-size:11px;opacity:.8}
-#minimap{position:absolute;top:calc(108px + env(safe-area-inset-top));right:10px;width:132px;height:132px;
+#minimap{position:absolute;top:calc(10px + env(safe-area-inset-top));right:132px;width:132px;height:132px;
  background:rgba(10,14,24,.55);border:1px solid rgba(255,255,255,.3);border-radius:16px;pointer-events:none}
-#respawnBtn{position:absolute;top:calc(250px + env(safe-area-inset-top));right:10px;display:none;pointer-events:auto;
+#respawnBtn{position:absolute;top:calc(150px + env(safe-area-inset-top));right:132px;display:none;pointer-events:auto;
  cursor:pointer;background:linear-gradient(135deg,#fbbf24,#f97316);color:#1c1206;border:0;border-radius:999px;
  padding:11px 16px;font-weight:950;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
-#exitBtn{position:absolute;top:calc(64px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;
+#exitBtn{position:absolute;top:calc(132px + env(safe-area-inset-top));right:10px;pointer-events:auto;cursor:pointer;
  background:rgba(10,14,24,.6);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.35);
  color:#fff;border-radius:14px;padding:9px 14px;font-weight:850;font-size:14px;display:none}
 #msg{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:clamp(38px,10vw,74px);font-weight:950;
@@ -49,7 +49,11 @@ h3{margin:14px 0 8px;font-size:13px;letter-spacing:2px;text-transform:uppercase;
 .tbtn:active{background:rgba(251,191,36,.55)}
 #foot{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:11;
  font-size:11.5px;font-weight:750;background:rgba(255,255,255,.82);color:#334155;padding:6px 11px;border-radius:999px;pointer-events:none}
-@media(pointer:coarse){#touch{display:flex}#speed{bottom:calc(104px + env(safe-area-inset-bottom))}}
+@media(pointer:coarse){#touch{display:block}}
+#tL{position:fixed;left:16px;bottom:calc(18px + env(safe-area-inset-bottom))}
+#tR{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom))}
+#tG{position:fixed;right:102px;bottom:calc(18px + env(safe-area-inset-bottom))}
+#tB{position:fixed;left:10px;top:calc(84px + env(safe-area-inset-top))}
 #gfx{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:7px;max-width:860px;width:100%}
 #gfx label{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);
  border-radius:12px;padding:8px 10px;font-size:13px;font-weight:750;cursor:pointer;text-align:left}
@@ -252,6 +256,7 @@ function heightAt(x,z){
       +Math.sin(x*.06)*Math.sin(z*.052)*.5;
  const dPond=Math.hypot(x,z);
  h*=THREE.MathUtils.smoothstep(dPond,26,70); // flat pond infield
+ h-=2.4*(1-THREE.MathUtils.smoothstep(dPond,4,27)); // pond depth
  return h}
 function buildWorld(){
  if(world){scene.remove(world)}
@@ -378,7 +383,13 @@ function buildWorld(){
     float edge=smoothstep(27.,24.,r);
     gl_FragColor=vec4(col,0.88*edge);}`});
  const pond=new THREE.Mesh(new THREE.CircleGeometry(27,56),pondMat);
- pond.rotation.x=-Math.PI/2;pond.position.y=.04;world.add(pond);
+ pond.rotation.x=-Math.PI/2;pond.position.y=-.25;world.add(pond);
+ const deep=new THREE.Mesh(new THREE.CircleGeometry(19,48),
+  new THREE.MeshStandardMaterial({color:0x0b3d66,roughness:.35}));
+ deep.rotation.x=-Math.PI/2;deep.position.y=-1.5;world.add(deep);
+ const shore=new THREE.Mesh(new THREE.RingGeometry(26.4,29,56),
+  new THREE.MeshStandardMaterial({color:0xcbb27d,roughness:1}));
+ shore.rotation.x=-Math.PI/2;shore.position.y=-.12;world.add(shore);
  // hills + clouds/stars
  for(let i=0;i<16;i++){const a=i/16*Math.PI*2+R()*.3;
   const hill=new THREE.Mesh(new THREE.ConeGeometry(55+R()*45,26+R()*30,7),
