@@ -649,7 +649,12 @@ function buildJoltCar(){
  joltBI.AddBody(carBody.GetID(),Jolt.EActivation_Activate)}
 async function initJoltPhysics(){
  try{
-  const mod=await import('https://www.unpkg.com/jolt-physics@1.1.2/dist/jolt-physics.wasm-compat.js');
+  let mod;
+  try{const[t1,t2]=await Promise.all([
+    fetch('./jolt-part1.js').then(r=>r.text()),
+    fetch('./jolt-part2.js').then(r=>r.text())]);
+   mod=await import(URL.createObjectURL(new Blob([t1+t2],{type:'text/javascript'})))}
+  catch(_){mod=await import('https://www.unpkg.com/jolt-physics@1.1.2/dist/jolt-physics.wasm-compat.js')}
   Jolt=await mod.default();
   const settings=new Jolt.JoltSettings();
   const objectFilter=new Jolt.ObjectLayerPairFilterTable(2);
